@@ -624,7 +624,6 @@
       const cat = document.getElementById("txCategory").value;
       const mappedType = appState.categoryTypes[cat] || "Variable";
       document.getElementById("txType").value = mappedType;
-      document.getElementById("autoTypeHint").textContent = `✓ Auto: ${mappedType} (${cat})`;
     }
 
     function getMonthlyMetrics() {

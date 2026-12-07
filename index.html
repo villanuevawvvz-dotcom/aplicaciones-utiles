@@ -385,13 +385,14 @@
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label for="filterWeek">Semana del mes</label>
-              <select id="filterWeek">
+               <select id="filterWeek">
                 <option value="all">Todas las semanas</option>
-                <option value="1">Semana 1 (días 1–7)</option>
-                <option value="2">Semana 2 (días 8–14)</option>
-                <option value="3">Semana 3 (días 15–21)</option>
-                <option value="4">Semana 4 (días 22–28)</option>
-                <option value="5">Semana 5 (días 29–31)</option>
+                <option value="1">Semana 1 (Lun–Dom)</option>
+                <option value="2">Semana 2 (Lun–Dom)</option>
+                <option value="3">Semana 3 (Lun–Dom)</option>
+                <option value="4">Semana 4 (Lun–Dom)</option>
+                <option value="5">Semana 5 (Lun–Dom)</option>
+                <option value="6">Semana 6 (Lun–Dom)</option>
               </select>
             </div>
           </div>
@@ -711,12 +712,16 @@
     }
 
     function getWeekOfMonth(dateStr) {
-      const day = parseInt(String(dateStr || "").split("-")[2] || "1", 10);
-      if (day <= 7) return 1;
-      if (day <= 14) return 2;
-      if (day <= 21) return 3;
-      if (day <= 28) return 4;
-      return 5;
+      const parts = String(dateStr || "").split("-");
+      if (parts.length !== 3) return 1;
+      const year = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      const day = parseInt(parts[2], 10);
+      if (!year || !month || !day) return 1;
+
+      const firstDay = new Date(year, month - 1, 1).getDay();
+      const offsetMonday = (firstDay + 6) % 7;
+      return Math.ceil((day + offsetMonday) / 7);
     }
 
     function switchView(viewName) {

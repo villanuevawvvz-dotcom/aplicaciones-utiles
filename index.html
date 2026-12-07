@@ -155,7 +155,7 @@
     }
     .history-panel { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
     .history-panel.open { display: block; }
-    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 
     .tx-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--surface-2); margin-bottom: 8px; }
     .tx-title { font-size: 0.88rem; font-weight: 600; }
@@ -370,7 +370,7 @@
         <div class="months-list" id="lastThreeMonthsList"></div>
 
         <button type="button" class="btn-outline-gold" id="toggleHistoryBtn">
-          Ver Historial Filtrado (Mes y Semana) ▾
+          Ver Historial Filtrado ▾
         </button>
 
         <div class="history-panel" id="historyPanel">
@@ -395,6 +395,32 @@
               </select>
             </div>
           </div>
+          <div class="filter-row">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="filterType">Tipo de gasto</label>
+              <select id="filterType">
+                <option value="all">Todos los tipos</option>
+                <option value="Variable">Variable</option>
+                <option value="Fijo">Fijo</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="filterAccount">Medio de pago</label>
+              <select id="filterAccount">
+                <option value="all">Todos los medios</option>
+                <option value="Yape">Yape</option>
+                <option value="Tarjeta CMR">Tarjeta CMR</option>
+                <option value="Efectivo">Efectivo</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label for="filterDate">Día específico (opcional)</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="date" id="filterDate">
+              <button type="button" class="icon-btn" id="clearDateBtn" title="Limpiar fecha" style="width: 46px; flex-shrink: 0;">✕</button>
+            </div>
+          </div>
           <div id="filteredTransactionsList"></div>
         </div>
       </div>
@@ -402,6 +428,10 @@
 
     <!-- 3. INGRESOS Y TRASPASOS -->
     <section id="view-ingresos" class="view">
+      <button type="button" class="btn-outline-gold" id="btnGoTransfer" style="margin-top: 0; margin-bottom: 14px;">
+        ⇄ Registrar Traspaso entre Cuentas
+      </button>
+
       <div class="card">
         <div class="section-heading">
           <span>Registrar Ingreso</span>
@@ -652,7 +682,7 @@
       const panel = document.getElementById("historyPanel");
       const btn = document.getElementById("toggleHistoryBtn");
       const isOpen = panel.classList.toggle("open");
-      btn.textContent = isOpen ? "Ocultar Historial Filtrado ▴" : "Ver Historial Filtrado (Mes y Semana) ▾";
+      btn.textContent = isOpen ? "Ocultar Historial Filtrado ▴" : "Ver Historial Filtrado ▾";
       if (isOpen) renderFilteredHistory();
     }
 
@@ -722,7 +752,6 @@
       const monthIncTx = appState.incomes.filter(i => getMonthKey(i.date) === currentMonth);
       const localIncome = monthIncTx.reduce((acc, i) => acc + Number(i.amount || 0), 0);
 
-      // Usar los saldos reales calculados por Google Sheets si están disponibles
       const hasSheetBal = appState.balances && typeof appState.balances.total === "number";
       const totalIncomesAll = appState.incomes.reduce((acc, i) => acc + Number(i.amount || 0), 0);
       const totalSpendAll = appState.transactions.reduce((acc, t) => acc + Number(t.amount || 0), 0);
@@ -778,7 +807,7 @@
 
       const incTotal = appState.incomes.reduce((a, b) => a + Number(b.amount || 0), 0);
       document.getElementById("incTotalLabel").textContent = formatMoney(incTotal);
-      const sortedIncomes = [...appState.incomes].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const sortedIncomes = [...appState.incomes].sort((a, b) => a.id - b.id);
       document.getElementById("incomesList").innerHTML = sortedIncomes.length
         ? sortedIncomes.map(i => `
             <div class="tx-item">
@@ -842,15 +871,21 @@
       const threeMonths = getLastThreeMonthKeys();
       const selectedMonth = document.getElementById("filterMonth").value || "3m";
       const selectedWeek = document.getElementById("filterWeek").value || "all";
+      const selectedType = document.getElementById("filterType").value || "all";
+      const selectedAccount = document.getElementById("filterAccount").value || "all";
+      const selectedDate = document.getElementById("filterDate").value || "";
 
       const filtered = appState.transactions
         .filter(t => {
           const ym = getMonthKey(t.date);
-          const matchMonth = selectedMonth === "3m" ? threeMonths.includes(ym) : ym === selectedMonth;
-          const matchWeek = selectedWeek === "all" ? true : String(getWeekOfMonth(t.date)) === selectedWeek;
-          return matchMonth && matchWeek;
+          const matchMonth = selectedDate ? true : (selectedMonth === "3m" ? threeMonths.includes(ym) : ym === selectedMonth);
+          const matchWeek = selectedDate ? true : (selectedWeek === "all" ? true : String(getWeekOfMonth(t.date)) === selectedWeek);
+          const matchType = selectedType === "all" ? true : t.type === selectedType;
+          const matchAccount = selectedAccount === "all" ? true : (t.account || "Yape") === selectedAccount;
+          const matchDate = !selectedDate ? true : t.date === selectedDate;
+          return matchMonth && matchWeek && matchType && matchAccount && matchDate;
         })
-        .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        .sort((a, b) => a.id - b.id);
 
       document.getElementById("filteredCountLabel").textContent = `${filtered.length} registros`;
       const container = document.getElementById("filteredTransactionsList");
@@ -859,7 +894,7 @@
             <div class="tx-item">
               <div>
                 <div class="tx-title">${t.concept}</div>
-                <div class="tx-meta">${t.date} • ${t.account || "Yape"} • ${t.category}</div>
+                <div class="tx-meta">${t.date} • ${t.account || "Yape"} • ${t.category} (${t.type})</div>
               </div>
               <div class="tx-amount">${formatMoney(t.amount)}</div>
             </div>
@@ -998,8 +1033,20 @@
       document.getElementById("toggleHistoryBtn").addEventListener("click", toggleHistoryPanel);
       document.getElementById("filterMonth").addEventListener("change", renderFilteredHistory);
       document.getElementById("filterWeek").addEventListener("change", renderFilteredHistory);
+      document.getElementById("filterType").addEventListener("change", renderFilteredHistory);
+      document.getElementById("filterAccount").addEventListener("change", renderFilteredHistory);
+      document.getElementById("filterDate").addEventListener("change", renderFilteredHistory);
+      document.getElementById("clearDateBtn").addEventListener("click", () => {
+        document.getElementById("filterDate").value = "";
+        renderFilteredHistory();
+      });
       document.getElementById("assetSelect").addEventListener("change", renderTradingViewWidget);
       document.getElementById("txCategory").addEventListener("change", syncTypeWithCategory);
+      document.getElementById("btnGoTransfer").addEventListener("click", () => {
+        const form = document.getElementById("transferForm");
+        form.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => document.getElementById("trAmount").focus(), 300);
+      });
 
       document.querySelectorAll(".home-big-btn[data-view], .nav-btn[data-view]").forEach(btn => {
         btn.addEventListener("click", () => switchView(btn.dataset.view));

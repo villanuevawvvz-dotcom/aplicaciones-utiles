@@ -533,6 +533,7 @@
     <!-- 4. DASHBOARD MENSUAL -->
     <section id="view-dashboard" class="view">
       <div class="kpi-grid" id="dashKpiGrid"></div>
+       <div id="dashPatrimonyCards"></div>
 
       <div class="card">
         <div class="section-heading">
@@ -862,20 +863,24 @@
           `).join("")
         : `<p class="tx-meta">Sin ingresos registrados aún.</p>`;
 
+      const kpi = appState.dashKpis;
+      const tasaTxt = kpi ? `${(kpi.tasaAhorro * 100).toFixed(1)}% ahorro` : `Yape ${formatMoney(m.accYape)}`;
+      const ahorroTxt = kpi ? `Ahorro: ${formatMoney(kpi.ahorro)} ($${kpi.ahorroUsd.toFixed(2)})` : `CMR ${formatMoney(m.accCmr)}`;
+
       document.getElementById("dashKpiGrid").innerHTML = `
         <div class="kpi-card">
           <div class="kpi-label">Saldo Total</div>
           <div class="kpi-val ${m.availableBalance >= 0 ? "text-green" : "text-red"}">${formatMoney(m.availableBalance)}</div>
-          <div class="kpi-sub">Yape ${formatMoney(m.accYape)}</div>
+          <div class="kpi-sub">${tasaTxt}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Ingresos del Mes</div>
-          <div class="kpi-val text-gold">${formatMoney(m.effectiveIncome)}</div>
-          <div class="kpi-sub">CMR ${formatMoney(m.accCmr)}</div>
+          <div class="kpi-val text-gold">${formatMoney(kpi ? kpi.ingresos : m.effectiveIncome)}</div>
+          <div class="kpi-sub">${ahorroTxt}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Gastos del Mes</div>
-          <div class="kpi-val">${formatMoney(m.monthSpend)}</div>
+          <div class="kpi-val">${formatMoney(kpi ? kpi.gastos : m.monthSpend)}</div>
           <div class="kpi-sub">Efectivo ${formatMoney(m.accEfectivo)}</div>
         </div>
         <div class="kpi-card">
@@ -884,6 +889,29 @@
           <div class="kpi-sub">Google Finance USD/PEN</div>
         </div>
       `;
+
+      const pat = appState.accountsPatrimony;
+      const patContainer = document.getElementById("dashPatrimonyCards");
+      if (pat && patContainer) {
+        const sbsPct = Math.min(100, (pat.sbs.avance || 0) * 100);
+        const xtbPct = Math.min(100, (pat.xtb.avance || 0) * 100);
+        patContainer.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">🏦 Cuenta de Ahorros (SBS)</div>
+              <div class="kpi-val text-green">${formatMoney(pat.sbs.pen)}</div>
+              <div class="kpi-sub">${formatMoney(pat.sbs.usd, "$")} • ${sbsPct.toFixed(1)}% de ${formatMoney(pat.sbs.meta)}</div>
+              <div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:${sbsPct}%"></div></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">📈 Portafolio XTB</div>
+              <div class="kpi-val text-gold">${formatMoney(pat.xtb.usd, "$")}</div>
+              <div class="kpi-sub">${formatMoney(pat.xtb.pen)} • ${xtbPct.toFixed(1)}% de ${formatMoney(pat.xtb.meta, "$")}</div>
+              <div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:${xtbPct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }
 
       document.getElementById("goalsContainer").innerHTML = appState.goals.map(g => {
         const pct = g.target > 0 ? Math.min(100, (g.current / g.target) * 100) : 0;

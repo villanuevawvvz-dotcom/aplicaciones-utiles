@@ -711,18 +711,56 @@
       return keys.reverse();
     }
 
+    function getMonthWeeks(ym) {
+      const [y, m] = String(ym || "").split("-").map(Number);
+      if (!y || !m) return [];
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const firstDow = new Date(y, m - 1, 1).getDay(); // 0=Dom, 1=Lun...
+      const daysToSunday = (7 - firstDow) % 7;
+
+      const weeks = [];
+      let start = 1;
+      let end = Math.min(1 + daysToSunday, daysInMonth);
+      let num = 1;
+
+      while (start <= daysInMonth) {
+        weeks.push({
+          num,
+          start,
+          end,
+          label: `Semana ${num} (${String(start).padStart(2, "0")} - ${String(end).padStart(2, "0")})`
+        });
+        num++;
+        start = end + 1;
+        end = Math.min(start + 6, daysInMonth);
+      }
+      return weeks;
+    }
+
     function getWeekOfMonth(dateStr) {
       const parts = String(dateStr || "").split("-");
       if (parts.length !== 3) return 1;
-      const year = parseInt(parts[0], 10);
-      const month = parseInt(parts[1], 10);
       const day = parseInt(parts[2], 10);
-      if (!year || !month || !day) return 1;
-
-      const firstDay = new Date(year, month - 1, 1).getDay();
-      const offsetMonday = (firstDay + 5) % 7;
-      return Math.ceil((day + offsetMonday) / 7);
+      const weeks = getMonthWeeks(`${parts[0]}-${parts[1]}`);
+      const found = weeks.find(w => day >= w.start && day <= w.end);
+      return found ? found.num : 1;
     }
+
+     function updateWeekFilterOptions() {
+      const monthSel = document.getElementById("filterMonth").value;
+      const weekSel = document.getElementById("filterWeek");
+      const currentVal = weekSel.value;
+      const ym = monthSel && monthSel !== "3m" ? monthSel : getMonthKey(getLocalToday());
+      const weeks = getMonthWeeks(ym);
+
+      weekSel.innerHTML = `<option value="all">Todas las semanas</option>` +
+        weeks.map(w => `<option value="${w.num}">${w.label}</option>`).join("");
+
+      if ([...weekSel.options].some(o => o.value === currentVal)) {
+        weekSel.value = currentVal;
+      }
+    }
+    
 
     function switchView(viewName) {
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -1036,7 +1074,10 @@
       document.getElementById("refreshBtn").addEventListener("click", refreshAll);
       document.getElementById("btnQuickAdd").addEventListener("click", () => switchView("gastos"));
       document.getElementById("toggleHistoryBtn").addEventListener("click", toggleHistoryPanel);
-      document.getElementById("filterMonth").addEventListener("change", renderFilteredHistory);
+      document.getElementById("filterMonth").addEventListener("change", () => {
+        updateWeekFilterOptions();
+        renderFilteredHistory();
+      });
       document.getElementById("filterWeek").addEventListener("change", renderFilteredHistory);
       document.getElementById("filterType").addEventListener("change", renderFilteredHistory);
       document.getElementById("filterAccount").addEventListener("change", renderFilteredHistory);
